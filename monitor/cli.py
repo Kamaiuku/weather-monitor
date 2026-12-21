@@ -1,7 +1,7 @@
 import argparse, logging, os, time
 from pathlib import Path
 from typing import Any
-from . import config, db, sources
+from . import analysis, config, db, sources
 
 log = logging.getLogger("monitor")
 
@@ -33,8 +33,13 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO)
     cfg = config.load()
     con = db.connect(cfg["db_path"])
-    errors = update(con, cfg)
-    count = con.execute("SELECT COUNT(*) FROM weather").fetchone()[0]
-    print(f"Записей о погоде в базе: {count}")
+    update(con, cfg)
+    df = analysis.load(con)
     con.close()
-    return 1 if errors else 0
+    if df.empty:
+        log.error("Нет данных")
+        return 1
+    print(analysis.summary(df).to_string())
+    print(analysis.outliers(df)[["city", "day", "temp"]].to_string(index=False))
+    print(*analysis.plots(df, Path("plots")), sep="\n")
+    return 0
