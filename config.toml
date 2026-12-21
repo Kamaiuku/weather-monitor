@@ -1,0 +1,7 @@
+db_path = "data/weather.db"
+cache_dir = "data/cache"
+cache_ttl = 3600
+timeout = 10
+retries = 3
+past_days = 60
+cities = ["Kostanay", "Astana", "Almaty", "Karaganda", "Shymkent"]

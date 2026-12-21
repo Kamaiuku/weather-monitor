@@ -1,0 +1,6 @@
+data/
+plots/
+export.csv
+__pycache__/
+.coverage
+.env
