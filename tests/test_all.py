@@ -84,6 +84,13 @@ def test_update_survives_errors(con, cfg, monkeypatch):
     reply(monkeypatch, "{}")
     assert cli.update(con, cfg) == 3
 
+def test_notify(monkeypatch):
+    monkeypatch.delenv("TELEGRAM_TOKEN", raising=False)
+    assert not cli.notify("x", 1)
+    monkeypatch.setenv("TELEGRAM_TOKEN", "t"); monkeypatch.setenv("TELEGRAM_CHAT_ID", "1")
+    monkeypatch.setattr(requests, "post", lambda *a, **k: Resp())
+    assert cli.notify("x", 1)
+
 def test_cli(con, cfg, monkeypatch, tmp_path):
     monkeypatch.setattr(cli.config, "load", lambda p: cfg)
     assert cli.main(["report"]) == 1
