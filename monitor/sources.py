@@ -9,6 +9,11 @@ log = logging.getLogger(__name__)
 
 class SourceError(Exception):
     """Данные получить или разобрать не удалось."""
+def valid_city(name: str) -> str:
+    name = name.strip()
+    if not re.fullmatch(r"[A-Za-z][A-Za-z \-]{1,40}", name):
+        raise SourceError("Название города: латиница, от 2 символов")
+    return name
 
 def fetch(url: str, cfg: dict[str, Any], params: dict[str, Any] | None = None) -> str:
     full = requests.Request("GET", url, params=params).prepare().url or url
@@ -27,6 +32,8 @@ def fetch(url: str, cfg: dict[str, Any], params: dict[str, Any] | None = None) -
             if attempt < cfg["retries"]:
                 time.sleep(2 ** (attempt - 1))
     raise SourceError(f"Источник недоступен: {url}")
+
+
 
 def _json(text: str) -> dict[str, Any]:
     import json

@@ -7,12 +7,14 @@ from . import analysis, config, db, sources
 log = logging.getLogger("monitor")
 
 def add(con: Any, cfg: dict[str, Any], name: str) -> None:
+    name = sources.valid_city(name)
     db.add_city(con, name, *sources.geocode(name, cfg))
 
 def update(con: Any, cfg: dict[str, Any]) -> int:
     """Обновляет все источники; сбой одного не останавливает остальные. Возвращает число ошибок."""
-    if not db.cities(con):
-        for name in cfg["cities"]:
+    known = {c[1] for c in db.cities(con)}
+    for name in cfg["cities"]:
+        if name not in known:
             try:
                 add(con, cfg, name)
             except sources.SourceError as e:
@@ -59,7 +61,7 @@ def main(argv: list[str] | None = None) -> int:
         for line in Path(".env").read_text(encoding="utf-8-sig").splitlines():
             key, sep, value = line.partition("=")
             if sep:
-                os.environ.setdefault(key.strip(), value.strip().strip('"'))
+                os.environ[key.strip()] = value.strip().strip('"')
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     cfg = config.load(a.config)
     con = db.connect(cfg["db_path"])
@@ -76,9 +78,6 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "schedule":
             while True:
                 update(con, cfg)
-                df = analysis.load(con)
-                if not df.empty:
-                    notify(analysis.summary(df).to_string(), cfg["timeout"])
                 time.sleep(max(a.minutes * 60, cfg["cache_ttl"]))
         else:
             df = analysis.load(con)
