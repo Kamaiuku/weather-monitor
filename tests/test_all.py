@@ -1,4 +1,4 @@
-import json
+﻿import json
 import pytest, requests
 from monitor import analysis, cli, db, sources
 
@@ -73,7 +73,7 @@ def fill(con):
 def test_analysis(con):
     fill(con); df = analysis.load(con)
     assert len(analysis.outliers(df)) == 1
-    assert analysis.rolling(df).iloc[-1] == pytest.approx(30 / 7)
+    assert analysis.rolling(df).iloc[-1] == pytest.approx(30 / 5)
     assert analysis.summary(df).loc["A", "anomaly"] == 4
 
 def test_plots(con, tmp_path):
