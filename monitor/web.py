@@ -38,9 +38,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.end_headers()
-        self.wfile.write(body)
-
-
+        self.wfile.write(body) 
 if __name__ == "__main__":
     print("Панель: http://127.0.0.1:8765 (остановить: Ctrl+C)")
     try:

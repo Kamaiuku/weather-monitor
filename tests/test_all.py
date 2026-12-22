@@ -1,4 +1,4 @@
-﻿import json
+import json
 import pytest, requests
 from monitor import analysis, cli, db, sources
 
@@ -98,3 +98,40 @@ def test_cli(con, cfg, monkeypatch, tmp_path):
     for args in (["report"], ["outliers"], ["list-cities"], ["plot", "--out", str(tmp_path / "p")],
                  ["export", "--out", str(tmp_path / "e.csv")], ["remove-city", "A"]):
         assert cli.main(args) == 0
+
+
+def test_valid_city():
+    assert sources.valid_city(" Pavlodar ") == "Pavlodar"
+    for bad in ("", "1", "123", "A", "x;drop"):
+        with pytest.raises(sources.SourceError): sources.valid_city(bad)
+
+def test_stale_cache_without_network(cfg, monkeypatch):
+    def get(*a, **k): raise requests.ConnectionError()
+    monkeypatch.setattr(requests, "get", get); monkeypatch.setattr(sources.time, "sleep", lambda s: None)
+    cache = sources.Path(cfg["cache_dir"]); cache.mkdir(parents=True)
+    import hashlib; url = requests.Request("GET", "http://x").prepare().url
+    (cache / hashlib.sha256(url.encode()).hexdigest()).write_text("old")
+    assert sources.fetch("http://x", cfg | {"cache_ttl": -1}) == "old"
+
+def test_unrealistic_values_dropped(cfg, monkeypatch):
+    reply(monkeypatch, {"daily": {"time": ["a", "b", "c"], "temperature_2m_mean": [3, 500, 4],
+                                  "precipitation_sum": [0, 0, -1]}})
+    assert sources.weather(1, 2, cfg) == [("a", 3, 0)]
+
+def test_web_page(con, cfg):
+    from monitor import web
+    assert "Нет данных" in web.page(cfg["db_path"])
+    fill(con)
+    html = web.page(cfg["db_path"])
+    assert html.count("<img") == 3 and "<table" in html
+
+def test_config_load(tmp_path):
+    from monitor import config
+    f = tmp_path / "c.toml"; f.write_text('db_path = "x"\n')
+    assert config.load(str(f)) == {"db_path": "x"}
+
+def test_cities_from_config_added(con, cfg, monkeypatch):
+    monkeypatch.setattr(sources, "geocode", lambda *a: (1.0, 2.0))
+    reply(monkeypatch, "{}")
+    cli.update(con, cfg | {"cities": ["A", "Bb"]})
+    assert [c[1] for c in db.cities(con)] == ["A", "Bb"]

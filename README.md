@@ -18,7 +18,6 @@
     python -m monitor export --out export.csv
     python -m monitor notify      # TELEGRAM_TOKEN и TELEGRAM_CHAT_ID в переменных окружения
     python -m monitor schedule --minutes 60
-    python -m monitor.web         # http://127.0.0.1:8765
 
 Тесты: `pytest --cov=monitor`
 
@@ -26,13 +25,46 @@ Docker: `docker build -t weather .`, затем `docker run -v "$PWD/data:/app/d
 
 ## Архитектура
 ```mermaid
-flowchart LR
-  API[Open-Meteo API] --> S[sources: кэш, повторы]
-  W[Wikipedia HTML] --> S
-  S --> DB[(SQLite)]
-  DB --> A[analysis: pandas, matplotlib]
-  CLI[cli] --> S
-  CLI --> A
-  A --> O[отчёт, графики, CSV, Telegram]
+flowchart TD
+  A[Open-Meteo API] --> S[sources.py: повторы, кэш]
+  W[Wikipedia] --> S
+  S --> D[(SQLite)]
+  D --> N[analysis.py: pandas]
+  N --> T[Терминал]
+  N --> V[Веб-панель]
+  N --> C[CSV]
+  N --> G[Telegram]
+  CLI[cli.py: команды] --> S
+  CLI --> N
 ```
-Таблицы `weather`, `air_quality`, `climate_norms` ссылаются на `cities`. Миграции: файлы в `migrations/`, номер версии в `PRAGMA user_version`.
+
+## Схема базы данных
+```mermaid
+erDiagram
+  cities ||--o{ weather : has
+  cities ||--o{ air_quality : has
+  cities ||--o{ climate_norms : has
+  cities { int id PK
+    text name
+    real lat
+    real lon }
+  weather { int city_id FK
+    text day
+    real temp
+    real precip }
+  air_quality { int city_id FK
+    text day
+    real pm25 }
+  climate_norms { int city_id FK
+    int month
+    real temp
+    real precip }
+```
+Миграции лежат в `migrations/`, версия базы хранится в `PRAGMA user_version`.
+
+## Устойчивость
+- Запрос повторяется до 3 раз с паузой 1 и 2 секунды.
+- Ответы кэшируются на час; без сети используется последний сохранённый ответ.
+- Сбой одного источника не останавливает остальные.
+- Название города и значения погоды проверяются.
+- Журнал пишется в `data/monitor.log`.

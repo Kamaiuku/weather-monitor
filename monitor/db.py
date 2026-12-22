@@ -3,10 +3,9 @@ from pathlib import Path
 from typing import Any, Iterable
 
 MIGRATIONS = Path(__file__).parent.parent / "migrations"
-
 def connect(path: str) -> sqlite3.Connection:
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(path)
+    con = sqlite3.connect(path) 
     con.execute("PRAGMA foreign_keys = ON")
     version = con.execute("PRAGMA user_version").fetchone()[0]
     for n, file in enumerate(sorted(MIGRATIONS.glob("*.sql")), 1):

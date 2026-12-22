@@ -26,7 +26,9 @@ def update(con: Any, cfg: dict[str, Any]) -> int:
                 ("climate_norms", lambda: sources.climate(name, cfg))]
         for table, job in jobs:
             try:
-                db.save(con, table, cid, job())
+                rows = job()
+                db.save(con, table, cid, rows)
+                log.info("%s/%s: сохранено %d", name, table, len(rows))
             except sources.SourceError as e:
                 log.error("%s/%s: %s", name, table, e)
                 errors += 1
@@ -62,7 +64,9 @@ def main(argv: list[str] | None = None) -> int:
             key, sep, value = line.partition("=")
             if sep:
                 os.environ[key.strip()] = value.strip().strip('"')
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    Path("data").mkdir(exist_ok=True)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
+                        handlers=[logging.StreamHandler(), logging.FileHandler("data/monitor.log", encoding="utf-8")])
     cfg = config.load(a.config)
     con = db.connect(cfg["db_path"])
     try:

@@ -9,6 +9,7 @@ log = logging.getLogger(__name__)
 
 class SourceError(Exception):
     """Данные получить или разобрать не удалось."""
+
 def valid_city(name: str) -> str:
     name = name.strip()
     if not re.fullmatch(r"[A-Za-z][A-Za-z \-]{1,40}", name):
@@ -31,9 +32,10 @@ def fetch(url: str, cfg: dict[str, Any], params: dict[str, Any] | None = None) -
             log.warning("Попытка %d/%d: %s", attempt, cfg["retries"], e)
             if attempt < cfg["retries"]:
                 time.sleep(2 ** (attempt - 1))
+    if cache.exists():
+        log.warning("Нет сети, использую устаревший кэш: %s", url)
+        return cache.read_text(encoding="utf-8")
     raise SourceError(f"Источник недоступен: {url}")
-
-
 
 def _json(text: str) -> dict[str, Any]:
     import json
@@ -59,7 +61,9 @@ def weather(lat: float, lon: float, cfg: dict[str, Any]) -> list[tuple[str, floa
         "forecast_days": 1, "daily": "temperature_2m_mean,precipitation_sum"}))
     try:
         d = data["daily"]
-        return list(zip(d["time"], d["temperature_2m_mean"], d["precipitation_sum"], strict=True))
+        rows = zip(d["time"], d["temperature_2m_mean"], d["precipitation_sum"], strict=True)
+        return [(a, x, p) for a, x, p in rows
+                if (x is None or -90 <= x <= 60) and (p is None or p >= 0)]
     except (KeyError, TypeError, ValueError) as e:
         raise SourceError("Неожиданный формат погоды") from e
 
