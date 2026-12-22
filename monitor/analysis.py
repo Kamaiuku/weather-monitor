@@ -12,7 +12,7 @@ def load(con: sqlite3.Connection) -> pd.DataFrame:
         LEFT JOIN climate_norms n ON n.city_id=w.city_id AND n.month=CAST(substr(w.day,6,2) AS INTEGER)
         ORDER BY c.name, w.day""", con, parse_dates=["day"])
 
-def rolling(df: pd.DataFrame, window: int = 7) -> pd.Series:
+def rolling(df: pd.DataFrame, window: int = 5) -> pd.Series:
     return df.groupby("city")["temp"].transform(lambda s: s.rolling(window, min_periods=1).mean())
 
 def outliers(df: pd.DataFrame, z: float = 2.0) -> pd.DataFrame:
